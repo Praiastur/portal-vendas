@@ -14,9 +14,12 @@ export function StepCoTitular({
   formData,
   handleChange,
   setFormData,
+  modoPublico = false,
 }: StepProps) {
   const [loading, setLoading] = useState(false);
   const estrangeiro = Boolean(formData.estrangeiro);
+  // No link público não existe consulta de CPF (exporia dados de terceiros)
+  const mostrarBuscaCpf = !estrangeiro && !modoPublico;
 
   const handleChangeDocumento = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!estrangeiro) return handleChange(e);
@@ -87,11 +90,14 @@ export function StepCoTitular({
               value={formData.cpfCoTitular}
               onChange={handleChangeDocumento}
               required={iniciouPreenchimento}
-              className="w-full border p-2.5 rounded-lg pr-12 outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
+              className={`w-full border p-2.5 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white ${
+                mostrarBuscaCpf ? "pr-12" : ""
+              }`}
               placeholder={estrangeiro ? "Número do documento" : "000.000.000-00"}
               maxLength={estrangeiro ? 20 : 14}
+              inputMode={estrangeiro ? "text" : "numeric"}
             />
-            {!estrangeiro && (
+            {mostrarBuscaCpf && (
               <button
                 type="button"
                 onClick={handleBuscarCPF}
@@ -172,7 +178,11 @@ export function StepCoTitular({
           name="emailCoTitular"
           value={formData.emailCoTitular}
           onChange={handleChange}
-          placeholder="Opcional — se não preencher, usamos um e-mail padrão"
+          placeholder={
+            modoPublico
+              ? "Opcional"
+              : "Opcional — se não preencher, usamos um e-mail padrão"
+          }
         />
         <Input
           label="Profissão"

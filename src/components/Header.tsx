@@ -13,7 +13,11 @@ export function Header() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (pathname === "/login" || pathname === "/api/auth/signin") {
+  if (
+    pathname === "/login" ||
+    pathname === "/api/auth/signin" ||
+    pathname?.startsWith("/proposta/")
+  ) {
     return null;
   }
 

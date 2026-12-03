@@ -68,4 +68,7 @@ export interface StepProps {
     >
   ) => void;
   setFormData: React.Dispatch<React.SetStateAction<VendaFormData>>;
+  // Link público da proposta (/proposta/[token]): sem consulta de CPF e com
+  // textos voltados ao cliente.
+  modoPublico?: boolean;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation"; // <--- Importamos o router
-import { X, FileSignature, Save, Loader2 } from "lucide-react";
+import { X, FileSignature, Save, Loader2, Link2 } from "lucide-react";
 
 interface ModalProps {
   isOpen: boolean;
@@ -30,7 +30,7 @@ export function ModalDecisaoVenda({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[95vh] overflow-y-auto transform transition-all scale-100">
         {/* Header */}
         <div className="bg-gray-50 px-6 py-4 border-b border-gray-100 flex justify-between items-center">
           <h3 className="text-lg font-bold text-gray-800">
@@ -93,6 +93,32 @@ export function ModalDecisaoVenda({
                   Salva no sistema sem gerar contrato
                 </span>
               </div>
+            </button>
+
+            {/* OPÇÃO 3: PROPOSTA COM LINK (só venda online) - o cliente preenche os dados */}
+            <button
+              onClick={() => router.push("/propostas/nova")}
+              disabled={loading}
+              className="w-full group flex items-center p-4 border-2 border-indigo-100 rounded-xl hover:border-indigo-500 hover:bg-indigo-50 transition-all text-left"
+            >
+              <div className="bg-indigo-100 p-3 rounded-full mr-4 group-hover:bg-indigo-200 transition-colors">
+                <Link2 className="text-indigo-600 h-6 w-6" />
+              </div>
+              <div>
+                <span className="block font-bold text-indigo-900">
+                  Proposta com Link (só venda online)
+                </span>
+                <span className="text-xs text-indigo-700">
+                  Cliente preenche os próprios dados pelo link
+                </span>
+              </div>
+            </button>
+            <button
+              onClick={() => router.push("/propostas")}
+              disabled={loading}
+              className="w-full text-center text-xs font-semibold text-indigo-600 hover:underline"
+            >
+              Ver minhas propostas enviadas
             </button>
           </div>
         </div>
