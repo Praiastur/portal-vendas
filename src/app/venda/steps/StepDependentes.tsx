@@ -23,8 +23,15 @@ export function StepDependentes({
     setFormData((prev) => ({ ...prev, [campo]: valor }));
   };
 
-  // Controle local visual de quantos dependentes estão abertos
-  const [qtd, setQtd] = useState(0);
+  // Controle local visual de quantos dependentes estão abertos.
+  // Começa mostrando os que já vieram preenchidos (ex.: proposta por link).
+  const [qtd, setQtd] = useState(() => {
+    let ultimo = 0;
+    for (let i = 1; i <= 4; i++) {
+      if (String(formData[`nomeDependente${i}`] ?? "").trim()) ultimo = i;
+    }
+    return ultimo;
+  });
 
   const add = () => setQtd((p) => Math.min(p + 1, 4));
   const remove = () => setQtd((p) => Math.max(p - 1, 0)); // Nota: Não estamos limpando os dados do state global, apenas escondendo visualmente por simplicidade e "fluidez"

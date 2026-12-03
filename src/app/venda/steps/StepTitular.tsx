@@ -13,14 +13,18 @@ export function StepTitular({
   formData,
   handleChange,
   setFormData,
+  modoPublico = false,
 }: StepProps) {
   const [loading, setLoading] = useState(false);
   const estrangeiro = Boolean(formData.estrangeiro);
+  // No link público não existe consulta de CPF (exporia dados de terceiros)
+  const mostrarBuscaCpf = !estrangeiro && !modoPublico;
 
   const handleToggleEstrangeiro = (checked: boolean) => {
     setFormData((prev) => ({
       ...prev,
       estrangeiro: checked,
+      paisEstrangeiro: prev.paisEstrangeiro || "PY",
       cpfTitular: "",
     }));
   };
@@ -97,14 +101,25 @@ export function StepTitular({
             onChange={(e) => handleToggleEstrangeiro(e.target.checked)}
             className="mt-1 h-4 w-4"
           />
-          <span className="text-sm text-gray-900">
-            <b>Cliente estrangeiro</b>
-            <span className="block text-xs text-gray-600 mt-0.5">
-              Usa um documento do país de origem no lugar do CPF. Vale também
-              para co-titular e dependentes. O contrato é enviado por e-mail e
-              o pagamento não pode ser por boleto.
+          {modoPublico ? (
+            <span className="text-sm text-gray-900">
+              <b>Sou estrangeiro (não tenho CPF)</b>
+              <span className="block text-xs text-gray-600 mt-0.5">
+                Informe o documento do seu país no lugar do CPF. Vale também
+                para co-titular e dependentes. O contrato será enviado para o
+                seu e-mail.
+              </span>
             </span>
-          </span>
+          ) : (
+            <span className="text-sm text-gray-900">
+              <b>Cliente estrangeiro</b>
+              <span className="block text-xs text-gray-600 mt-0.5">
+                Usa um documento do país de origem no lugar do CPF. Vale também
+                para co-titular e dependentes. O contrato é enviado por e-mail e
+                o pagamento não pode ser por boleto.
+              </span>
+            </span>
+          )}
         </label>
 
         {estrangeiro && (
@@ -138,11 +153,14 @@ export function StepTitular({
               name="cpfTitular"
               value={formData.cpfTitular}
               onChange={handleChangeDocumento}
-              className="w-full border p-2.5 rounded-lg pr-12 outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900"
+              className={`w-full border p-2.5 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 ${
+                mostrarBuscaCpf ? "pr-12" : ""
+              }`}
               placeholder={estrangeiro ? "Número do documento" : "000.000.000-00"}
               maxLength={estrangeiro ? 20 : 14}
+              inputMode={estrangeiro ? "text" : "numeric"}
             />
-            {!estrangeiro && (
+            {mostrarBuscaCpf && (
               <button
                 type="button"
                 onClick={handleBuscarCPF}

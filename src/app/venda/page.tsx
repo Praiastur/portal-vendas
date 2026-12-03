@@ -1,7 +1,7 @@
 "use client";
 import Cookies from "js-cookie";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/service/api";
 import { ArrowLeft, ArrowRight, CheckCircle } from "lucide-react";
@@ -16,11 +16,7 @@ import { StepEndereco } from "./steps/StepEndereco";
 import { StepPagamento } from "./steps/StepPagamento";
 import { StepRevisao } from "./steps/StepRevisao";
 import { VendaFormData } from "./types";
-import {
-  documentoEstrangeiroValido,
-  telefoneInternacionalValido,
-  emailGenerico,
-} from "./documentoEstrangeiro";
+import { Etapa, validarEtapa } from "./validacoes";
 
 const STEPS_LABELS = [
   "Contrato",
@@ -32,6 +28,15 @@ const STEPS_LABELS = [
   "Revisão",
 ];
 
+const ETAPA_POR_STEP: Record<number, Etapa> = {
+  0: "contrato",
+  1: "titular",
+  2: "cotitular",
+  3: "dependentes",
+  4: "endereco",
+  5: "pagamento",
+};
+
 function makeRequestId() {
   try {
     // @ts-ignore
@@ -40,23 +45,6 @@ function makeRequestId() {
     }
   } catch {}
   return `req_${Date.now()}_${Math.random().toString(16).slice(2)}`;
-}
-
-function isFilled(value: unknown) {
-  return String(value ?? "").trim() !== "";
-}
-
-function parseMoneyLike(value: unknown) {
-  if (typeof value === "number") return value;
-  if (typeof value !== "string") return 0;
-
-  const cleaned = value
-    .replace(/[R$\s]/g, "")
-    .replace(/\./g, "")
-    .replace(",", ".");
-
-  const parsed = parseFloat(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export default function VendaPage() {
@@ -132,6 +120,50 @@ export default function VendaPage() {
     evento: "",
   });
 
+  // Proposta por link: /venda?proposta=<id> carrega o que o vendedor definiu e o
+  // que o cliente preencheu. O resto do fluxo é o mesmo de uma venda online.
+  const [idProposta, setIdProposta] = useState<number | null>(null);
+  const [carregandoProposta, setCarregandoProposta] = useState(false);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("proposta");
+    if (!id) return;
+
+    setCarregandoProposta(true);
+    api
+      .get(`/api/propostas/${encodeURIComponent(id)}`)
+      .then(({ data }) => {
+        const proposta = data?.data;
+
+        if (!proposta?.podeConverter) {
+          toast.error(
+            proposta?.bloqueio || "Essa proposta não está disponível para finalizar."
+          );
+          router.push("/propostas");
+          return;
+        }
+
+        setFormData((prev) => ({
+          ...prev,
+          ...(proposta.dadosComerciais || {}),
+          ...(proposta.dadosCliente || {}),
+          paisEstrangeiro: proposta.dadosCliente?.paisEstrangeiro || prev.paisEstrangeiro,
+          tipoVenda: "Online",
+          tipoEnvioContrato: "Digital",
+          numeroContrato: "",
+        }));
+        setIdProposta(proposta.id);
+      })
+      .catch((error) => {
+        toast.error(
+          error?.response?.data?.message || "Não foi possível carregar a proposta."
+        );
+        router.push("/propostas");
+      })
+      .finally(() => setCarregandoProposta(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
@@ -140,222 +172,14 @@ export default function VendaPage() {
   };
 
   const validarStepAtual = () => {
-    const estrangeiro = Boolean(formData.estrangeiro);
+    const etapa = ETAPA_POR_STEP[currentStep];
+    if (!etapa) return true;
 
-    // STEP 0 - CONTRATO
-    if (currentStep === 0) {
-      const isDigital = formData.tipoEnvioContrato === "Digital";
-      const tipoVenda = String(formData.tipoVenda || "").trim().toLowerCase();
-
-      if (!isDigital && tipoVenda === "presencial" && !isFilled(formData.numeroContrato)) {
-        toast.error("Preencha o número do contrato para venda presencial.");
-        return false;
-      }
-
-      if (!isFilled(formData.tipoVenda)) {
-        toast.error("Selecione a modalidade da venda.");
-        return false;
-      }
+    const erro = validarEtapa(etapa, formData);
+    if (erro) {
+      toast.error(erro);
+      return false;
     }
-
-    // STEP 1 - TITULAR
-    if (currentStep === 1) {
-      if (!isFilled(formData.nomeTitular)) {
-        toast.error("Preencha o nome do titular.");
-        return false;
-      }
-
-      if (!isFilled(formData.cpfTitular)) {
-        toast.error(
-          estrangeiro
-            ? "Preencha o documento do titular."
-            : "Preencha o CPF do titular."
-        );
-        return false;
-      }
-
-      if (estrangeiro && !documentoEstrangeiroValido(formData.cpfTitular)) {
-        toast.error("Documento do titular inválido. Informe ao menos 4 caracteres.");
-        return false;
-      }
-
-      if (!isFilled(formData.telefoneTitular)) {
-        toast.error("Preencha o telefone do titular.");
-        return false;
-      }
-
-      if (estrangeiro && !telefoneInternacionalValido(formData.telefoneTitular)) {
-        toast.error("Telefone do titular inválido. Informe com o código do país.");
-        return false;
-      }
-
-      if (!isFilled(formData.emailTitular)) {
-        toast.error("Preencha o e-mail do titular.");
-        return false;
-      }
-
-      if (
-        estrangeiro &&
-        formData.tipoEnvioContrato === "Digital" &&
-        emailGenerico(formData.emailTitular)
-      ) {
-        toast.error("Cliente estrangeiro recebe o contrato por e-mail. Informe o e-mail real do titular.");
-        return false;
-      }
-
-      if (!isFilled(formData.dataNascimentoTitular)) {
-        toast.error("Preencha a data de nascimento do titular.");
-        return false;
-      }
-
-      if (!isFilled(formData.estadoCivilTitular)) {
-        toast.error("Preencha o estado civil do titular.");
-        return false;
-      }
-
-      if (!isFilled(formData.profissaoTitular)) {
-        toast.error("Preencha a profissão do titular.");
-        return false;
-      }
-    }
-
-    // STEP 2 - CO-TITULAR (opcional, mas se começar a preencher, vira obrigatório)
-    if (currentStep === 2) {
-      const iniciouCoTitular =
-        isFilled(formData.nomeCoTitular) ||
-        isFilled(formData.cpfCoTitular) ||
-        isFilled(formData.rgCoTitular) ||
-        isFilled(formData.telefoneCoTitular) ||
-        isFilled(formData.dataNascimentoCoTitular) ||
-        isFilled(formData.emailCoTitular) ||
-        isFilled(formData.profissaoCoTitular);
-
-      if (iniciouCoTitular) {
-        if (!isFilled(formData.nomeCoTitular)) {
-          toast.error("Preencha o nome do co-titular.");
-          return false;
-        }
-
-        if (!isFilled(formData.cpfCoTitular)) {
-          toast.error(
-            estrangeiro
-              ? "Preencha o documento do co-titular."
-              : "Preencha o CPF do co-titular."
-          );
-          return false;
-        }
-
-        if (estrangeiro && !documentoEstrangeiroValido(formData.cpfCoTitular)) {
-          toast.error("Documento do co-titular inválido. Informe ao menos 4 caracteres.");
-          return false;
-        }
-
-        if (!isFilled(formData.telefoneCoTitular)) {
-          toast.error("Preencha o telefone do co-titular.");
-          return false;
-        }
-
-        if (estrangeiro && !telefoneInternacionalValido(formData.telefoneCoTitular)) {
-          toast.error("Telefone do co-titular inválido. Informe com o código do país.");
-          return false;
-        }
-
-        if (!isFilled(formData.dataNascimentoCoTitular)) {
-          toast.error("Preencha a data de nascimento do co-titular.");
-          return false;
-        }
-      }
-    }
-
-    // STEP 3 - DEPENDENTES (documento só é validado quando estrangeiro e preenchido)
-    if (currentStep === 3 && estrangeiro) {
-      for (let i = 1; i <= 4; i++) {
-        const doc = formData[`cpfDependente${i}`];
-        if (isFilled(doc) && !documentoEstrangeiroValido(doc)) {
-          toast.error(`Documento do dependente ${i} inválido. Informe ao menos 4 caracteres.`);
-          return false;
-        }
-
-        const tel = formData[`telefoneDependente${i}`];
-        if (isFilled(tel) && !telefoneInternacionalValido(tel)) {
-          toast.error(`Telefone do dependente ${i} inválido. Informe com o código do país.`);
-          return false;
-        }
-      }
-    }
-
-    // STEP 4 - ENDEREÇO
-    if (currentStep === 4) {
-      // Estrangeiro mora fora: CEP, bairro e estado do Brasil não se aplicam
-      if (!estrangeiro && !isFilled(formData.cep)) {
-        toast.error("Preencha o CEP.");
-        return false;
-      }
-
-      if (!isFilled(formData.rua)) {
-        toast.error("Preencha a rua e o número.");
-        return false;
-      }
-
-      if (!estrangeiro && !isFilled(formData.bairro)) {
-        toast.error("Preencha o bairro.");
-        return false;
-      }
-
-      if (!isFilled(formData.cidade)) {
-        toast.error("Preencha a cidade.");
-        return false;
-      }
-
-      if (!estrangeiro && !isFilled(formData.estado)) {
-        toast.error("Preencha o estado.");
-        return false;
-      }
-    }
-
-    // STEP 5 - PAGAMENTO
-    if (currentStep === 5) {
-      if (!isFilled(formData.tipoContratoNome)) {
-        toast.error("Selecione o plano.");
-        return false;
-      }
-
-      const tipoEntrada = String(formData.tipoEntrada || "COM_ENTRADA").toUpperCase();
-      const valorEntrada = parseMoneyLike(formData.valorEntrada);
-
-      if (tipoEntrada === "COM_ENTRADA") {
-        if (!isFilled(formData.valorEntrada) || !Number.isFinite(valorEntrada) || valorEntrada <= 0) {
-          toast.error("Informe uma entrada maior que zero.");
-          return false;
-        }
-
-        if (!isFilled(formData.formaDePagamentoEntradaNome)) {
-          toast.error("Selecione a forma de pagamento da entrada.");
-          return false;
-        }
-      }
-
-      if (!isFilled(formData.valorTotalPlano)) {
-        toast.error("Selecione uma opção na tabela do plano.");
-        return false;
-      }
-
-      if (!isFilled(formData.formaDePagamentoNome)) {
-        toast.error("Selecione a forma de pagamento do plano.");
-        return false;
-      }
-
-      // A Omie não emite boleto pra cliente estrangeiro (sem CPF)
-      if (
-        estrangeiro &&
-        (/boleto/i.test(String(formData.formaDePagamentoNome)) ||
-          /boleto/i.test(String(formData.formaDePagamentoEntradaNome)))
-      ) {
-        toast.error("Cliente estrangeiro não pode pagar por boleto. Escolha Pix ou outra forma.");
-        return false;
-      }
-    }
-
     return true;
   };
 
@@ -387,6 +211,7 @@ export default function VendaPage() {
         numeroContrato: formData.numeroContrato || "",
         gerarContrato,
         requestId: requestIdRef.current,
+        ...(idProposta ? { idProposta } : {}),
       };
 
       const { data } = await api.post("/api/vendas/criar-analise", payload, {
@@ -415,7 +240,7 @@ export default function VendaPage() {
         });
       }
 
-      router.push("/dashboard");
+      router.push(idProposta ? "/propostas" : "/dashboard");
     } catch (error: any) {
       console.error(error);
       const msg = error.response?.data?.message || "Erro ao processar venda.";
@@ -477,7 +302,19 @@ export default function VendaPage() {
         </div>
       </div>
 
-      <main className="max-w-4xl mx-auto px-4 py-8">{renderStep()}</main>
+      <main className="max-w-4xl mx-auto px-4 py-8">
+        {idProposta && (
+          <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
+            <b>Proposta #{idProposta}</b>: dados preenchidos pelo cliente. Revise
+            cada etapa e corrija o que for preciso antes de finalizar.
+          </div>
+        )}
+        {carregandoProposta ? (
+          <div className="text-center text-gray-500 py-16">Carregando proposta...</div>
+        ) : (
+          renderStep()
+        )}
+      </main>
 
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
         <div className="max-w-4xl mx-auto flex justify-between items-center">

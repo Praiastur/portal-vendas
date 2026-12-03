@@ -20,6 +20,12 @@ export function middleware(request: NextRequest) {
 
   const isPublicFile = pathname.includes(".");
 
+  // Link da proposta enviado ao cliente: abre com ou sem login e nunca
+  // redireciona (nem pro login, nem pro dashboard).
+  if (pathname.startsWith("/proposta/")) {
+    return NextResponse.next();
+  }
+
   // 1. Se NÃO tem token e NÃO está em rota pública -> Manda pro Login
   if (!token && !isPublicRoute && !isPublicFile) {
     return NextResponse.redirect(signInURL);
