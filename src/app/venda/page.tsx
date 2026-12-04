@@ -1,5 +1,4 @@
 "use client";
-import Cookies from "js-cookie";
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -198,14 +197,8 @@ export default function VendaPage() {
     setLoading(true);
 
     try {
-      const token = Cookies.get("token");
-
-      if (!token) {
-        toast.error("Sessão expirada! Faça login novamente.");
-        router.push("/login");
-        return;
-      }
-
+      // Sem checagem de token aqui: se a sessão tiver vencido, o AuthContext
+      // abre a janelinha de login e reenvia esta mesma venda depois.
       const payload: any = {
         ...formData,
         numeroContrato: formData.numeroContrato || "",
@@ -216,7 +209,6 @@ export default function VendaPage() {
 
       const { data } = await api.post("/api/vendas/criar-analise", payload, {
         headers: {
-          Authorization: `Bearer ${token}`,
           "Idempotency-Key": requestIdRef.current,
         },
       });
