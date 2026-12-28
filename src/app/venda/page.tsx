@@ -13,6 +13,7 @@ import { StepCoTitular } from "./steps/StepCoTitular";
 import { StepDependentes } from "./steps/StepDependentes";
 import { StepEndereco } from "./steps/StepEndereco";
 import { StepPagamento } from "./steps/StepPagamento";
+import { StepPagamentoMensal } from "./steps/StepPagamentoMensal";
 import { StepRevisao } from "./steps/StepRevisao";
 import { VendaFormData } from "./types";
 import { Etapa, validarEtapa } from "./validacoes";
@@ -56,6 +57,7 @@ export default function VendaPage() {
 
   const [formData, setFormData] = useState<VendaFormData>({
     tipoVenda: "Presencial",
+    modeloPlano: "PARCELADO",
     tipoContratoNome: "Ouro",
     tipoEntrada: "COM_ENTRADA",
     estrangeiro: false,
@@ -171,8 +173,12 @@ export default function VendaPage() {
   };
 
   const validarStepAtual = () => {
-    const etapa = ETAPA_POR_STEP[currentStep];
+    let etapa = ETAPA_POR_STEP[currentStep];
     if (!etapa) return true;
+    // Plano Família mensal tem a própria etapa de pagamento
+    if (etapa === "pagamento" && formData.modeloPlano === "MENSAL") {
+      etapa = "pagamento_mensal";
+    }
 
     const erro = validarEtapa(etapa, formData);
     if (erro) {
@@ -206,6 +212,34 @@ export default function VendaPage() {
         requestId: requestIdRef.current,
         ...(idProposta ? { idProposta } : {}),
       };
+
+      // Plano Família mensal: rota própria (a dos planos parcelados não muda)
+      if (formData.modeloPlano === "MENSAL") {
+        const { data } = await api.post("/api/vendas/mensal/criar-analise", payload, {
+          headers: { "Idempotency-Key": requestIdRef.current },
+        });
+        const r = data?.data || {};
+
+        if (gerarContrato && r.clickSignSucesso === false) {
+          toast.warning("Venda salva, mas o contrato falhou!", {
+            description: `Motivo: ${r.clickSignErro || "Erro na Clicksign"}`,
+            duration: 6000,
+          });
+        } else {
+          toast.success(`Plano Família salvo! Contrato ${r.numeroContrato || ""}`, {
+            description: gerarContrato
+              ? "O contrato foi enviado para o WhatsApp do cliente."
+              : "Salvo com sucesso (Contrato manual).",
+            duration: 4000,
+          });
+        }
+        if (r.bitrixErro) {
+          toast.warning(r.bitrixId ? "Confira o Bitrix" : "Bitrix não atualizado", { description: r.bitrixErro, duration: 6000 });
+        }
+
+        router.push("/dashboard");
+        return;
+      }
 
       const { data } = await api.post("/api/vendas/criar-analise", payload, {
         headers: {
@@ -263,7 +297,11 @@ export default function VendaPage() {
       case 4:
         return <StepEndereco {...props} />;
       case 5:
-        return <StepPagamento {...props} />;
+        return formData.modeloPlano === "MENSAL" ? (
+          <StepPagamentoMensal {...props} />
+        ) : (
+          <StepPagamento {...props} />
+        );
       case 6:
         return <StepRevisao formData={formData} />;
       default:

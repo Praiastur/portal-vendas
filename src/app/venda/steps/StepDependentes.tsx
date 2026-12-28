@@ -54,6 +54,14 @@ export function StepDependentes({
         </div>
       </div>
 
+      {formData.modeloPlano === "MENSAL" && (
+        <div className="rounded-xl border border-purple-200 bg-purple-50 p-3 text-sm text-purple-900">
+          <b>Plano Família:</b> aqui entram só os <b>filhos menores de 18 anos</b>, sem
+          mensalidade a mais. A data de nascimento é obrigatória. Filho maior de idade
+          precisa de assinatura própria.
+        </div>
+      )}
+
       {qtd === 0 && (
         <div className="text-center p-8 border-2 border-dashed rounded-xl text-gray-400">
           Sem dependentes. Clique em adicionar se necessário.

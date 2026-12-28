@@ -11,6 +11,11 @@ import {
   telefoneInternacionalValido,
   emailGenerico,
 } from "./documentoEstrangeiro";
+import {
+  PLANO_FAMILIA,
+  FORMAS_PAGAMENTO_ADESAO,
+  idadeEmAnos,
+} from "./planoMensal";
 
 export type Etapa =
   | "contrato"
@@ -18,7 +23,8 @@ export type Etapa =
   | "cotitular"
   | "dependentes"
   | "endereco"
-  | "pagamento";
+  | "pagamento"
+  | "pagamento_mensal";
 
 export function isFilled(value: unknown) {
   return String(value ?? "").trim() !== "";
@@ -102,7 +108,8 @@ export function validarEtapa(
     const isDigital = formData.tipoEnvioContrato === "Digital";
     const tipoVenda = String(formData.tipoVenda || "").trim().toLowerCase();
 
-    if (!isDigital && tipoVenda === "presencial" && !isFilled(formData.numeroContrato)) {
+    const mensal = formData.modeloPlano === "MENSAL";
+    if (!mensal && !isDigital && tipoVenda === "presencial" && !isFilled(formData.numeroContrato)) {
       return "Preencha o número do contrato para venda presencial.";
     }
     if (!isFilled(formData.tipoVenda)) {
@@ -283,6 +290,66 @@ export function validarEtapa(
         /boleto/i.test(String(formData.formaDePagamentoEntradaNome)))
     ) {
       return "Cliente estrangeiro não pode pagar por boleto. Escolha Pix ou outra forma.";
+    }
+  }
+
+  // ---------------- PLANO FAMÍLIA MENSAL ----------------
+  // Regras a mais do plano mensal (o boleto da mensalidade sai no nome do titular)
+  if (formData.modeloPlano === "MENSAL") {
+    const erroMensal = validarRegrasMensal(etapa, formData);
+    if (erroMensal) return erroMensal;
+  }
+
+  return null;
+}
+
+function validarRegrasMensal(etapa: Etapa, formData: VendaFormData): string | null {
+  if (etapa === "titular") {
+    if (formData.estrangeiro) {
+      return "O Plano Família mensal ainda não aceita cliente estrangeiro (a mensalidade é boleto, que exige CPF).";
+    }
+    if (!cpfValido(formData.cpfTitular)) {
+      return "CPF do titular inválido. O boleto da mensalidade precisa de CPF válido.";
+    }
+    if (!emailValido(formData.emailTitular) || emailGenerico(formData.emailTitular)) {
+      return "Informe o e-mail real do titular: os boletos da mensalidade vão por e-mail.";
+    }
+  }
+
+  if (etapa === "dependentes") {
+    for (let i = 1; i <= 4; i++) {
+      if (!isFilled(formData[`nomeDependente${i}`])) continue;
+      const nasc = String(formData[`dataNascimentoDependente${i}`] || "");
+      const idade = idadeEmAnos(nasc);
+      if (idade === null) {
+        return `Informe a data de nascimento do dependente ${i}: no Plano Família só entram filhos menores de 18 anos.`;
+      }
+      if (idade >= 18) {
+        return `O dependente ${i} tem 18 anos ou mais. Filho maior de idade precisa de assinatura própria.`;
+      }
+    }
+  }
+
+  if (etapa === "endereco") {
+    if (String(formData.cep || "").replace(/\D/g, "").length !== 8) {
+      return "CEP inválido (8 números): o boleto exige o endereço do titular.";
+    }
+    if (!isFilled(formData.bairro) || !isFilled(formData.estado)) {
+      return "Preencha bairro e estado: o boleto exige o endereço completo.";
+    }
+  }
+
+  if (etapa === "pagamento_mensal") {
+    const adesao = Number(formData.valorAdesao);
+    if (!PLANO_FAMILIA.opcoesAdesao.includes(adesao)) {
+      return `Escolha o valor da adesão (${PLANO_FAMILIA.opcoesAdesao.map((v) => `R$ ${v}`).join(", ")}).`;
+    }
+    if (!FORMAS_PAGAMENTO_ADESAO.includes(String(formData.formaPagamentoAdesao || ""))) {
+      return "Selecione como o cliente pagou a adesão.";
+    }
+
+    if (!PLANO_FAMILIA.diasVencimento.includes(Number(formData.diaVencimento))) {
+      return "Escolha o dia do vencimento (5, 10 ou 20).";
     }
   }
 

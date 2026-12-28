@@ -3,9 +3,11 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { VendaFormData } from "../types";
 import { CheckCircle, AlertTriangle } from "lucide-react";
 import { nomeDoPais } from "../documentoEstrangeiro";
+import { PLANO_FAMILIA, totalPrimeiroAno, primeiraMensalidade } from "../planoMensal";
 
 export function StepRevisao({ formData }: { formData: VendaFormData }) {
   const { user } = useAuth();
+  const mensal = formData.modeloPlano === "MENSAL";
 
   const formatCurrency = (value: string | number) => {
     const number = Number(value || 0);
@@ -52,11 +54,19 @@ export function StepRevisao({ formData }: { formData: VendaFormData }) {
           <CardHeader title="Dados do Contrato" />
           <div className="px-2">
             <InfoRow label="Agente" value={user?.nome} />
-            <InfoRow label="Nº Contrato" value={formData.numeroContrato} />
-            <InfoRow label="Plano" value={formData.tipoContratoNome} />
             <InfoRow
-              label="Valor Total"
-              value={formatCurrency(formData.valorTotalPlano)}
+              label="Nº Contrato"
+              value={mensal ? "Gerado ao finalizar (ex.: " + PLANO_FAMILIA.exemploNumero + ")" : formData.numeroContrato}
+            />
+            <InfoRow
+              label="Plano"
+              value={mensal ? `${PLANO_FAMILIA.nome} (mensal)` : formData.tipoContratoNome}
+            />
+            <InfoRow
+              label={mensal ? "Total 1º ano" : "Valor Total"}
+              value={formatCurrency(
+                mensal ? totalPrimeiroAno(formData.valorAdesao) : formData.valorTotalPlano
+              )}
             />
             <InfoRow label="Tipo da Venda" value={formData.tipoVenda} />
             {formData.estrangeiro && (
@@ -142,7 +152,37 @@ export function StepRevisao({ formData }: { formData: VendaFormData }) {
           </div>
         </Card>
 
+        {/* --- FINANCEIRO (Plano Família mensal) --- */}
+        {mensal && (
+          <Card className="border-l-4 border-l-purple-600">
+            <CardHeader title="Plano Família - Pagamento" />
+            <div className="px-2">
+              <InfoRow
+                label="Adesão (sua comissão)"
+                value={formatCurrency(formData.valorAdesao || 0)}
+              />
+              <InfoRow label="Adesão paga em" value={formData.formaPagamentoAdesao} />
+              <InfoRow
+                label="Mensalidades"
+                value={`${PLANO_FAMILIA.qtdMensalidades}x de ${formatCurrency(
+                  PLANO_FAMILIA.valorMensalidade
+                )} (${formData.formaCobrancaMensal || "Boleto"})`}
+              />
+              <InfoRow
+                label="Vencimento"
+                value={`Todo dia ${formData.diaVencimento || "-"} (1ª em ${formatDate(
+                  primeiraMensalidade(formData.diaVencimento)
+                )})`}
+              />
+              {formData.obsPagamento && (
+                <InfoRow label="Observações" value={formData.obsPagamento} />
+              )}
+            </div>
+          </Card>
+        )}
+
         {/* --- FINANCEIRO --- */}
+        {!mensal && (
         <Card className="border-l-4 border-l-green-500">
           <CardHeader title="Dados Financeiros" />
           <div className="px-2">
@@ -186,6 +226,7 @@ export function StepRevisao({ formData }: { formData: VendaFormData }) {
             )}
           </div>
         </Card>
+        )}
       </div>
 
       <div className="bg-green-50 p-6 rounded-xl border border-green-200 text-center mt-6">
