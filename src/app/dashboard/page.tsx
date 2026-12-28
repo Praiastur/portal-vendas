@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   FileWarning,
   Gift,
+  Receipt,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -97,6 +98,24 @@ export default function DashboardPage() {
                         Contratos
                       </h3>
                       <p className="text-sm text-red-700">Exclusão lógica</p>
+                    </div>
+                  </div>
+                </Link>
+              )}
+
+              {/* BOTÃO DO ADMIN -> PLANO FAMÍLIA MENSAL (faturamento Omie Reservado) */}
+              {user?.role === "ADMIN" && (
+                <Link href="/admin/assinaturas" className="group">
+                  <div className="bg-purple-50 p-6 rounded-xl border border-purple-100 hover:border-purple-300 hover:shadow-md transition-all flex items-center gap-4 cursor-pointer h-full">
+                    <div className="bg-white p-4 rounded-full shadow-sm group-hover:scale-110 transition-transform">
+                      <Receipt className="h-8 w-8 text-purple-700" />
+                    </div>
+
+                    <div>
+                      <h3 className="font-bold text-purple-900 text-lg">
+                        Plano Família
+                      </h3>
+                      <p className="text-sm text-purple-700">Faturar na Omie Reservado</p>
                     </div>
                   </div>
                 </Link>

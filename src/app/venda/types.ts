@@ -53,6 +53,15 @@ export interface VendaFormData {
   detalhesParcelamento: string;
   obsPagamento: string;
 
+  // --- Plano Família mensal (adesão + mensalidades) ---
+  // PARCELADO = planos de sempre (Bronze/Prata/Ouro/Diamante); MENSAL = Plano Família
+  modeloPlano?: "PARCELADO" | "MENSAL";
+  planoMensal?: "FAMILIA";
+  valorAdesao?: string; // "299" (comissão do vendedor)
+  formaPagamentoAdesao?: string; // paga na hora da venda
+  formaCobrancaMensal?: string; // "Boleto"
+  diaVencimento?: string; // "5" | "10" | "20" (1ª mensalidade no mês seguinte)
+
   // --- Dinâmico ---
   [key: string]: any;
 

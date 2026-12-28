@@ -93,7 +93,9 @@ export function StepTitular({
     <Card>
       <CardHeader title="Dados do Titular" subtitle="Responsável financeiro" />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* CLIENTE ESTRANGEIRO (vale pra titular, co-titular e dependentes) */}
+        {/* CLIENTE ESTRANGEIRO (vale pra titular, co-titular e dependentes).
+            Escondido no Plano Família mensal: a mensalidade é boleto e exige CPF. */}
+        {formData.modeloPlano !== "MENSAL" && (
         <label className="md:col-span-2 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 cursor-pointer">
           <input
             type="checkbox"
@@ -121,6 +123,7 @@ export function StepTitular({
             </span>
           )}
         </label>
+        )}
 
         {estrangeiro && (
           <div className="md:col-span-2 flex flex-col gap-1">

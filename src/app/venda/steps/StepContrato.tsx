@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { StepProps } from "../types";
 import { ModalDecisaoVenda } from "@/components/ModalDecisaoVenda";
+import { PLANO_FAMILIA } from "../planoMensal";
 
 export function StepContrato({ formData, handleChange, setFormData }: StepProps) {
   const [showModal, setShowModal] = useState(false);
@@ -40,6 +41,19 @@ export function StepContrato({ formData, handleChange, setFormData }: StepProps)
   };
 
   const isDigital = formData.tipoEnvioContrato === "Digital";
+  const isMensal = formData.modeloPlano === "MENSAL";
+
+  const escolherModeloPlano = (modelo: "PARCELADO" | "MENSAL") => {
+    if (!setFormData) return;
+    setFormData((prev) => ({
+      ...prev,
+      modeloPlano: modelo,
+      // Plano Família usa número próprio gerado pelo sistema: descarta o digitado
+      ...(modelo === "MENSAL" ? { numeroContrato: "" } : {}),
+      // Plano mensal não aceita estrangeiro (mensalidade é boleto, exige CPF)
+      ...(modelo === "MENSAL" ? { estrangeiro: false } : {}),
+    }));
+  };
 
   return (
     <>
@@ -67,13 +81,20 @@ export function StepContrato({ formData, handleChange, setFormData }: StepProps)
           <Input
             label="Número do Contrato"
             name="numeroContrato"
-            value={formData.numeroContrato || ""}
+            // Plano Família: número próprio (PF + ano + sequência), sempre gerado pelo sistema
+            value={isMensal ? "" : formData.numeroContrato || ""}
             onChange={handleChange}
-            required={!isDigital} // ✅ Digital não precisa preencher no front
-            readOnly={isDigital}
-            disabled={isDigital}
-            className={isDigital ? "bg-gray-100 cursor-not-allowed" : "bg-white"}
-            placeholder={isDigital ? "Será gerado automaticamente na finalização" : "Digite o número"}
+            required={!isDigital && !isMensal} // ✅ Digital não precisa preencher no front
+            readOnly={isDigital || isMensal}
+            disabled={isDigital || isMensal}
+            className={isDigital || isMensal ? "bg-gray-100 cursor-not-allowed" : "bg-white"}
+            placeholder={
+              isMensal
+                ? `Gerado ao finalizar (ex.: ${PLANO_FAMILIA.exemploNumero})`
+                : isDigital
+                ? "Será gerado automaticamente na finalização"
+                : "Digite o número"
+            }
           />
 
           <div className="flex flex-col gap-1">
@@ -105,6 +126,33 @@ export function StepContrato({ formData, handleChange, setFormData }: StepProps)
             placeholder="Digite o nome do evento"
             className="col-span-1 md:col-span-2"
           />
+        </div>
+
+        {/* Tipo de plano: parcelados (de sempre) ou Plano Família mensal */}
+        <div className="px-6 pt-4">
+          <label className="text-sm font-medium text-gray-700">Tipo de plano</label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-1">
+            <button
+              type="button"
+              onClick={() => escolherModeloPlano("PARCELADO")}
+              className={`rounded-xl border p-3 text-left transition ${
+                !isMensal ? "border-blue-600 bg-blue-50" : "border-gray-200 bg-white hover:bg-gray-50"
+              }`}
+            >
+              <div className="text-sm font-bold text-gray-900">Planos parcelados</div>
+              <div className="text-xs text-gray-600">Bronze, Prata, Ouro e Diamante</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => escolherModeloPlano("MENSAL")}
+              className={`rounded-xl border p-3 text-left transition ${
+                isMensal ? "border-purple-700 bg-purple-50" : "border-gray-200 bg-white hover:bg-gray-50"
+              }`}
+            >
+              <div className="text-sm font-bold text-gray-900">Plano Família (mensal)</div>
+              <div className="text-xs text-gray-600">Adesão de R$ {PLANO_FAMILIA.opcoesAdesao.join(" / ")} + 12x R$ 49,90 no boleto</div>
+            </button>
+          </div>
         </div>
 
         {/* ✅ Informação clara pro usuário */}
