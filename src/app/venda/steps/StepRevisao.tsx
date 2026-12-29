@@ -53,7 +53,7 @@ export function StepRevisao({ formData }: { formData: VendaFormData }) {
         <Card>
           <CardHeader title="Dados do Contrato" />
           <div className="px-2">
-            <InfoRow label="Agente" value={user?.nome} />
+            <InfoRow label="Agente" value={(mensal && formData.vendidoPorNome) || user?.nome} />
             <InfoRow
               label="Nº Contrato"
               value={mensal ? "Gerado ao finalizar (ex.: " + PLANO_FAMILIA.exemploNumero + ")" : formData.numeroContrato}

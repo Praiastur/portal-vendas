@@ -57,6 +57,9 @@ export interface VendaFormData {
   // PARCELADO = planos de sempre (Bronze/Prata/Ouro/Diamante); MENSAL = Plano Família
   modeloPlano?: "PARCELADO" | "MENSAL";
   planoMensal?: "FAMILIA";
+  // Só quando um administrador vende: "SUPERVISOR:12" ou "VENDEDOR:18"
+  vendidoPor?: string;
+  vendidoPorNome?: string;
   valorAdesao?: string; // "299" (comissão do vendedor)
   formaPagamentoAdesao?: string; // paga na hora da venda
   formaCobrancaMensal?: string; // "Boleto"

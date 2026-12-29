@@ -6,9 +6,12 @@ import { Input } from "@/components/ui/Input";
 import { StepProps } from "../types";
 import { ModalDecisaoVenda } from "@/components/ModalDecisaoVenda";
 import { PLANO_FAMILIA } from "../planoMensal";
+import { QuemVendeu } from "../QuemVendeu";
+import { useAuth } from "@/context/AuthContext";
 
 export function StepContrato({ formData, handleChange, setFormData }: StepProps) {
   const [showModal, setShowModal] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     // se ainda não escolheu o modo, abre modal
@@ -51,7 +54,7 @@ export function StepContrato({ formData, handleChange, setFormData }: StepProps)
       // Plano Família usa número próprio gerado pelo sistema: descarta o digitado
       ...(modelo === "MENSAL" ? { numeroContrato: "" } : {}),
       // Plano mensal não aceita estrangeiro (mensalidade é boleto, exige CPF)
-      ...(modelo === "MENSAL" ? { estrangeiro: false } : {}),
+      ...(modelo === "MENSAL" ? { estrangeiro: false } : { vendidoPor: "", vendidoPorNome: "" }),
     }));
   };
 
@@ -154,6 +157,13 @@ export function StepContrato({ formData, handleChange, setFormData }: StepProps)
             </button>
           </div>
         </div>
+
+        {isMensal && user?.role === "ADMIN" && (
+          <QuemVendeu
+            valor={formData.vendidoPor || ""}
+            onEscolher={(vendidoPor, vendidoPorNome) => setFormData((prev) => ({ ...prev, vendidoPor, vendidoPorNome }))}
+          />
+        )}
 
         {/* ✅ Informação clara pro usuário */}
         {isDigital && (
