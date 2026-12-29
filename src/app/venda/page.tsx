@@ -17,6 +17,7 @@ import { StepPagamentoMensal } from "./steps/StepPagamentoMensal";
 import { StepRevisao } from "./steps/StepRevisao";
 import { VendaFormData } from "./types";
 import { Etapa, validarEtapa } from "./validacoes";
+import { useAuth } from "@/context/AuthContext";
 
 const STEPS_LABELS = [
   "Contrato",
@@ -49,6 +50,7 @@ function makeRequestId() {
 
 export default function VendaPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [currentStep, setCurrentStep] = useState(0);
   const [loading, setLoading] = useState(false);
 
@@ -183,6 +185,11 @@ export default function VendaPage() {
     const erro = validarEtapa(etapa, formData);
     if (erro) {
       toast.error(erro);
+      return false;
+    }
+    // Administrador vende em nome de alguém: a comissão vai para o supervisor dessa pessoa
+    if (etapa === "contrato" && formData.modeloPlano === "MENSAL" && user?.role === "ADMIN" && !formData.vendidoPor) {
+      toast.error('Escolha em "Quem vendeu?" o vendedor ou supervisor desta venda.');
       return false;
     }
     return true;
